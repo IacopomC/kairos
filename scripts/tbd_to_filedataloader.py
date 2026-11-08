@@ -44,7 +44,7 @@ Pipeline:
     3. For each rgb_<out_idx>.jpg:
          - read matching depth_<out_idx>.png
          - find nearest robot pose by ts_ns (within --ts-tolerance-ms)
-         - apply REP-103 rotation to convert base_link pose -> optical pose
+         - apply the mounting rotation to convert base_link pose -> optical pose
          - write rgb_NNNNNNN.png, depth_NNNNNNN.tiff (uint16 mm),
            labels_NNNNNNN.png (zeros; a labels file already present is kept).
     4. Write camera_info.yaml (ZED2 HD720 left intrinsics) and poses.csv.
@@ -93,8 +93,10 @@ from scipy.spatial.transform import Rotation as R
 # Calibration constants (provided by the user).
 # Intrinsics: ZED2 HD720 left camera factory calibration.
 # Extrinsics: base_link -> zed_left_camera_optical.
-#   - Rotation:    REP-103 (base x-fwd, y-left, z-up) -> optical (x-right,
-#                  y-down, z-fwd). Quaternion in xyzw form, well-known constant.
+#   - Rotation:    the camera looks along base_link -x, the direction the
+#                  robot travels in the Cartographer trajectories, with the
+#                  image upright: optical z = -base x, optical x = base y,
+#                  optical y = -base z. Quaternion in xyzw form.
 #   - Translation: 0,0,0 placeholder. The TBD release ships no static TF for
 #                  base_link -> ZED; refine when CaBot URDF is available.
 # ---------------------------------------------------------------------------
@@ -107,7 +109,7 @@ ZED2_HD720_INTRINSICS = {
     "height": 720,
 }
 T_BASE_TO_OPTICAL = np.array([0.0, 0.0, 0.0])
-Q_BASE_TO_OPTICAL_XYZW = np.array([-0.5, 0.5, -0.5, 0.5])
+Q_BASE_TO_OPTICAL_XYZW = np.array([0.5, 0.5, -0.5, -0.5])
 
 
 # ============================================================================
@@ -182,7 +184,7 @@ _R_BASE_OPTICAL = R.from_quat(Q_BASE_TO_OPTICAL_XYZW)
 def compose_world_optical(qwxyz_base: np.ndarray, txyz_base: np.ndarray):
     """
     world_T_optical = world_T_base * base_T_optical, where base_T_optical is
-    a pure REP-103 rotation (no translation). Inputs are wxyz/xyz arrays.
+    a pure mounting rotation (no translation). Inputs are wxyz/xyz arrays.
 
     Returns (q_wxyz, t_xyz) for world -> optical.
     """
